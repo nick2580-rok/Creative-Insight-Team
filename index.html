@@ -379,14 +379,21 @@
             font-size: 14px;
             line-height: 1.8;
             margin-bottom: 0;
+            font-weight: 400;
         }
 
         .section-content p {
             margin-bottom: 12px;
+            font-weight: 400;
         }
 
         .section-content p:last-child {
             margin-bottom: 0;
+        }
+
+        .section-content strong {
+            font-weight: 600;
+            color: #1f2937;
         }
 
         .section-subtitle {
@@ -669,6 +676,9 @@
 
         // 요약 내용 파싱 및 구조화 함수
         function parseExpertOpinions(summary) {
+            console.log('=== 원본 요약 ===');
+            console.log(summary);
+            
             const lines = summary.split('\n');
             let sections = [];
             let currentSection = null;
@@ -679,10 +689,16 @@
                 const line = lines[i].trim();
                 if (!line) continue;
                 
-                // 섹션 헤더 감지 - 번호가 있는 패턴 (예: "1. 📰 뉴스 핵심 요약", "2. 🤖 AX 전문가의 관점")
-                const sectionMatch = line.match(/^(\d+)\.\s*([🔷💎📰🤖◆●⚡🎯💡🔍]\s*.+?)$/);
+                console.log(`라인 ${i}: "${line}"`);
+                
+                // 섹션 헤더 감지 - 더 유연한 패턴
+                // 패턴 1: "1. 📰 뉴스 핵심 요약"
+                // 패턴 2: "1. 뉴스 핵심 요약"
+                const sectionMatch = line.match(/^(\d+)\.\s*(.+)$/);
                 
                 if (sectionMatch) {
+                    console.log('✓ 섹션 헤더 발견:', sectionMatch[2]);
+                    
                     // 이전 섹션 저장
                     if (currentSection) {
                         sections.push({
@@ -694,7 +710,7 @@
                     }
                     
                     const fullTitle = sectionMatch[2].trim();
-                    const iconMatch = fullTitle.match(/^([🔷💎📰🤖◆●⚡🎯💡🔍])\s*(.+)$/);
+                    const iconMatch = fullTitle.match(/^([🔷💎📰🤖◆●⚡🎯💡🔍📊🎨💼🔮])\s*(.+)$/);
                     
                     currentSection = {
                         title: iconMatch ? iconMatch[2] : fullTitle,
@@ -734,6 +750,9 @@
                 });
             }
             
+            console.log('=== 파싱된 섹션 ===');
+            console.log(sections);
+            
             // HTML 생성
             let html = '';
             
@@ -750,7 +769,10 @@
                 html += formatSectionBox(section.title, section.icon, section.content);
             });
             
-            return html;
+            console.log('=== 생성된 HTML ===');
+            console.log(html);
+            
+            return html || summary; // 파싱 실패시 원본 반환
         }
         
         // 섹션을 연보라색 박스로 포맷팅
@@ -758,18 +780,40 @@
             let formattedContent = [];
             
             for (let line of content) {
-                // 서브 제목 감지 (예: "- 인간과 AI의 협업적 추론:")
-                if (line.match(/^-\s*(.+?)[:：]\s*/)) {
-                    let cleaned = line.replace(/^-\s*/, '');
-                    cleaned = cleaned.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-                    formattedContent.push(`<p class="section-subtitle">${cleaned}</p>`);
+                // 서브 제목 감지 (예: "인간과 AI의 협업적 추론: 설명...")
+                const subtitleMatch = line.match(/^(.+?[:：])\s*(.*)$/);
+                
+                if (subtitleMatch && !line.startsWith('-')) {
+                    // 콜론 앞부분은 굵게, 뒷부분은 일반 weight
+                    const subtitle = subtitleMatch[1].replace(/\*\*/g, '');
+                    const bodyText = subtitleMatch[2].replace(/\*\*/g, '');
+                    
+                    if (bodyText.trim()) {
+                        formattedContent.push(`<p><strong>${subtitle}</strong> ${bodyText}</p>`);
+                    } else {
+                        formattedContent.push(`<p><strong>${subtitle}</strong></p>`);
+                    }
                 } else if (line.startsWith('-')) {
-                    // 일반 불릿 포인트
+                    // 불릿 포인트 처리
                     let cleaned = line.replace(/^-\s*/, '').trim();
-                    cleaned = cleaned.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
-                    formattedContent.push(`<p>- ${cleaned}</p>`);
+                    
+                    // 불릿 안에도 서브타이틀이 있을 수 있음
+                    const bulletSubtitleMatch = cleaned.match(/^(.+?[:：])\s*(.*)$/);
+                    if (bulletSubtitleMatch) {
+                        const subtitle = bulletSubtitleMatch[1].replace(/\*\*/g, '');
+                        const bodyText = bulletSubtitleMatch[2].replace(/\*\*/g, '');
+                        if (bodyText.trim()) {
+                            formattedContent.push(`<p>- <strong>${subtitle}</strong> ${bodyText}</p>`);
+                        } else {
+                            formattedContent.push(`<p>- <strong>${subtitle}</strong></p>`);
+                        }
+                    } else {
+                        cleaned = cleaned.replace(/\*\*/g, '');
+                        formattedContent.push(`<p>- ${cleaned}</p>`);
+                    }
                 } else if (line.trim()) {
-                    let formatted = line.replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+                    // 일반 본문
+                    let formatted = line.replace(/\*\*/g, '');
                     formattedContent.push(`<p>${formatted}</p>`);
                 }
             }
